@@ -1,0 +1,12 @@
+.idea
+.vscode
+
+!AGENTS.md
+!README.md
+
+# design
+docs/design
+
+# personal
+artefacts
+*.bak
