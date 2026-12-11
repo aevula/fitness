@@ -10,3 +10,8 @@ docs/design
 # personal
 artefacts
 *.bak
+
+# xcode
+**/xcuserdata/
+DerivedData/
+.DS_Store
