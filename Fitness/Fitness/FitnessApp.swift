@@ -6,13 +6,26 @@
 //
 
 import SwiftUI
+import SwiftData
 
 @main
 struct FitnessApp: App {
+    private let modelContainer = Result { try ModelContainer(for: Workout.self) }
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .preferredColorScheme(.dark)
+            switch modelContainer {
+            case .success(let container):
+                WorkoutsListView()
+                    .modelContainer(container)
+                    .preferredColorScheme(.dark)
+            case .failure:
+                Text("Не удалось открыть данные занятий.")
+                    .foregroundStyle(FitnessColors.textPrimary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(FitnessColors.background.ignoresSafeArea())
+                    .preferredColorScheme(.dark)
+            }
         }
     }
 }
