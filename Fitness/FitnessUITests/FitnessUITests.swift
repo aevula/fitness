@@ -33,4 +33,35 @@ final class FitnessUITests: XCTestCase {
         createdRows[0].tap()
         XCTAssertTrue(app.navigationBars["Новое занятие"].waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testCreateCatalogExerciseAndOpenAfterRelaunch() {
+        let app = XCUIApplication(bundleIdentifier: "dev.aevula.Fitness")
+        let title = "Тестовое упражнение \(UUID().uuidString)"
+        app.launch()
+
+        let catalogButton = app.buttons["Каталог"]
+        XCTAssertTrue(catalogButton.waitForExistence(timeout: 5))
+        catalogButton.tap()
+        XCTAssertTrue(app.navigationBars["Каталог"].waitForExistence(timeout: 5))
+
+        let createButton = app.buttons["Создать упражнение"]
+        XCTAssertTrue(createButton.waitForExistence(timeout: 5))
+        createButton.tap()
+        let prompt = app.alerts["Новое упражнение"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        prompt.textFields["Название упражнения"].tap()
+        prompt.textFields["Название упражнения"].typeText(title)
+        prompt.buttons["Создать"].tap()
+        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launch()
+        app.buttons["Каталог"].tap()
+        let savedExercise = app.staticTexts[title]
+        XCTAssertTrue(savedExercise.waitForExistence(timeout: 5))
+        savedExercise.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Не указано"].firstMatch.exists)
+    }
 }

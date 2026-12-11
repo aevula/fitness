@@ -10,7 +10,9 @@ import SwiftData
 
 @main
 struct FitnessApp: App {
-    private let modelContainer = Result { try ModelContainer(for: Workout.self) }
+    private let modelContainer = Result {
+        try ModelContainer(for: Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -20,7 +22,7 @@ struct FitnessApp: App {
                     .modelContainer(container)
                     .preferredColorScheme(.dark)
             case .failure:
-                Text("Не удалось открыть данные занятий.")
+                Text("Не удалось открыть данные занятий и каталога.")
                     .foregroundStyle(FitnessColors.textPrimary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(FitnessColors.background.ignoresSafeArea())

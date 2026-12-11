@@ -34,6 +34,12 @@ struct WorkoutsListView: View {
             .background(FitnessColors.background.ignoresSafeArea())
             .navigationTitle("Занятия")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink("Каталог") {
+                        CatalogExercisesView()
+                    }
+                    .tint(FitnessColors.actionPrimary)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: createWorkout) {
                         Image(systemName: "plus")
@@ -65,6 +71,6 @@ struct WorkoutsListView: View {
 
 #Preview {
     WorkoutsListView()
-        .modelContainer(for: Workout.self, inMemory: true)
+        .modelContainer(for: [Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self], inMemory: true)
         .preferredColorScheme(.dark)
 }

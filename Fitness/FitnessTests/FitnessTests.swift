@@ -64,3 +64,58 @@ func failedSaveDoesNotLeaveAnUnsavedWorkout() throws {
     #expect(context.insertedModelsArray.isEmpty)
     #expect(try context.fetch(FetchDescriptor<Workout>()).isEmpty)
 }
+
+@Test @MainActor
+func catalogExerciseSurvivesReopeningTheStore() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let url = directory.appendingPathComponent("catalog.store")
+    let schema = Schema([Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self])
+    let configuration = ModelConfiguration(schema: schema, url: url)
+    var createdID: UUID?
+
+    do {
+        let container = try ModelContainer(for: schema, configurations: [configuration])
+        #expect(try container.mainContext.fetch(FetchDescriptor<CatalogExercise>()).isEmpty)
+
+        let exercise = try CatalogExerciseStore(context: container.mainContext).create(title: "  Жим ногами  ")
+        createdID = exercise.id
+        #expect(exercise.title == "Жим ногами")
+        #expect(exercise.equipment == nil)
+        #expect(exercise.muscleGroups.isEmpty)
+        #expect(exercise.technique == nil)
+    }
+
+    let reopened = try ModelContainer(for: schema, configurations: [configuration])
+    let saved = try reopened.mainContext.fetch(FetchDescriptor<CatalogExercise>())
+    #expect(saved.count == 1)
+    #expect(saved.first?.id == createdID)
+    #expect(saved.first?.title == "Жим ногами")
+}
+
+@Test @MainActor
+func addingCatalogKeepsExistingWorkouts() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let url = directory.appendingPathComponent("fitness.store")
+    let previousSchema = Schema([Workout.self])
+    let previousConfiguration = ModelConfiguration(schema: previousSchema, url: url)
+    var workoutID: UUID?
+
+    do {
+        let container = try ModelContainer(for: previousSchema, configurations: [previousConfiguration])
+        workoutID = try WorkoutStore(context: container.mainContext).create(on: .now).id
+    }
+
+    let currentSchema = Schema([Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self])
+    let currentConfiguration = ModelConfiguration(schema: currentSchema, url: url)
+    let reopened = try ModelContainer(for: currentSchema, configurations: [currentConfiguration])
+    let workouts = try reopened.mainContext.fetch(FetchDescriptor<Workout>())
+    #expect(workouts.count == 1)
+    #expect(workouts.first?.id == workoutID)
+    #expect(try reopened.mainContext.fetch(FetchDescriptor<CatalogExercise>()).isEmpty)
+}
