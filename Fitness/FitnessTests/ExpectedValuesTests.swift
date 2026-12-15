@@ -5,44 +5,44 @@ import Testing
 
 @Test
 func expectedValuesAcceptEmptyFieldsZeroAndBothDecimalSeparators() throws {
-    let empty = try ExpectedValues(weight: " ", repetitions: "")
+    let empty = try SetValues(weight: " ", repetitions: "")
     #expect(empty.weight == nil)
     #expect(empty.repetitions == nil)
 
-    let weightOnly = try ExpectedValues(weight: "92,5", repetitions: "")
+    let weightOnly = try SetValues(weight: "92,5", repetitions: "")
     #expect(weightOnly.weight == Decimal(string: "92.5", locale: Locale(identifier: "en_US_POSIX")))
     #expect(weightOnly.repetitions == nil)
 
-    let dot = try ExpectedValues(weight: "92.5", repetitions: "15")
+    let dot = try SetValues(weight: "92.5", repetitions: "15")
     #expect(dot.weight == weightOnly.weight)
     #expect(dot.repetitions == 15)
 
-    let zero = try ExpectedValues(weight: "0", repetitions: "0")
+    let zero = try SetValues(weight: "0", repetitions: "0")
     #expect(zero.weight == 0)
     #expect(zero.repetitions == 0)
 }
 
 @Test(arguments: [("ar_EG", "92.5"), ("fa_IR", "92.5"), ("ru_RU", "92,5")])
 func savedWeightCanBeSubmittedWithoutChanges(localeIdentifier: String, expectedText: String) throws {
-    let original = try ExpectedValues(weight: "92.5", repetitions: "")
-    let text = ExpectedValues.weightForEditing(original.weight, locale: Locale(identifier: localeIdentifier))
+    let original = try SetValues(weight: "92.5", repetitions: "")
+    let text = SetValues.weightForEditing(original.weight, locale: Locale(identifier: localeIdentifier))
     #expect(text == expectedText)
 
-    let submitted = try ExpectedValues(weight: text, repetitions: "")
+    let submitted = try SetValues(weight: text, repetitions: "")
     #expect(submitted.weight == original.weight)
 }
 
 @Test(arguments: ["-1", "1,2.3", "1e2", "NaN", "кг"])
 func expectedValuesRejectInvalidWeight(_ weight: String) {
-    #expect(throws: ExpectedValuesError.invalidWeight) {
-        try ExpectedValues(weight: weight, repetitions: "15")
+    #expect(throws: SetValuesError.invalidWeight) {
+        try SetValues(weight: weight, repetitions: "15")
     }
 }
 
 @Test(arguments: ["-1", "1.5", "1,5", "1e2", "9999999999999999999999"])
 func expectedValuesRejectInvalidRepetitions(_ repetitions: String) {
-    #expect(throws: ExpectedValuesError.invalidRepetitions) {
-        try ExpectedValues(weight: "92", repetitions: repetitions)
+    #expect(throws: SetValuesError.invalidRepetitions) {
+        try SetValues(weight: "92", repetitions: repetitions)
     }
 }
 
@@ -71,13 +71,13 @@ func exerciseSetsKeepTheirOrderAndStayWithTheirOwnExerciseAfterReopening() throw
         secondExerciseID = secondExercise.id
 
         let store = ExerciseSetStore(context: context)
-        let first = try store.add(ExpectedValues(weight: "92", repetitions: "15"), to: firstExercise)
-        let second = try store.add(ExpectedValues(weight: "92", repetitions: "15"), to: firstExercise)
-        _ = try store.add(ExpectedValues(weight: "92", repetitions: "12"), to: firstExercise)
-        _ = try store.add(ExpectedValues(weight: "", repetitions: "0"), to: secondExercise)
-        try store.update(first, expected: ExpectedValues(weight: "92,5", repetitions: ""))
+        let first = try store.add(SetValues(weight: "92", repetitions: "15"), to: firstExercise)
+        let second = try store.add(SetValues(weight: "92", repetitions: "15"), to: firstExercise)
+        _ = try store.add(SetValues(weight: "92", repetitions: "12"), to: firstExercise)
+        _ = try store.add(SetValues(weight: "", repetitions: "0"), to: secondExercise)
+        try store.update(first, expected: SetValues(weight: "92,5", repetitions: ""))
         try store.delete(second)
-        _ = try store.add(ExpectedValues(weight: "0", repetitions: ""), to: firstExercise)
+        _ = try store.add(SetValues(weight: "0", repetitions: ""), to: firstExercise)
     }
 
     let reopened = try ModelContainer(for: schema, configurations: [configuration])
@@ -112,7 +112,7 @@ func deletingAnExerciseOrWorkoutCascadesOnlyToItsSets() throws {
 
     let store = ExerciseSetStore(context: context)
     for exercise in firstExercises + [secondExercise] {
-        _ = try store.add(ExpectedValues(weight: "", repetitions: ""), to: exercise)
+        _ = try store.add(SetValues(weight: "", repetitions: ""), to: exercise)
     }
     context.delete(firstExercise)
     try context.save()
@@ -141,7 +141,7 @@ func failedSetWritesKeepTheLastSavedValues() throws {
         let workout = try workoutStore.create(on: .now)
         try workoutStore.createAndAddExercise(title: "Жим ногами", to: workout)
         let exercise = try #require(context.fetch(FetchDescriptor<Exercise>()).first)
-        _ = try ExerciseSetStore(context: context).add(ExpectedValues(weight: "92", repetitions: "15"), to: exercise)
+        _ = try ExerciseSetStore(context: context).add(SetValues(weight: "92", repetitions: "15"), to: exercise)
     }
 
     let readOnly = ModelConfiguration(schema: schema, url: url, allowsSave: false)
@@ -149,12 +149,15 @@ func failedSetWritesKeepTheLastSavedValues() throws {
     let context = container.mainContext
     let set = try #require(context.fetch(FetchDescriptor<ExerciseSet>()).first)
     let store = ExerciseSetStore(context: context)
-    let newValues = try ExpectedValues(weight: "0", repetitions: "")
+    let newValues = try SetValues(weight: "0", repetitions: "")
 
     #expect(throws: Error.self) { try store.add(newValues, to: set.exercise) }
-    #expect(throws: Error.self) { try store.update(set, expected: newValues) }
+    #expect(throws: Error.self) { try store.update(set, expected: newValues, actual: newValues) }
     #expect(set.expectedWeight == 92)
     #expect(set.expectedRepetitions == 15)
+    #expect(set.actual == nil)
+    #expect(throws: Error.self) { try store.completeAsPlanned(set) }
+    #expect(set.actual == nil)
     #expect(throws: Error.self) { try store.delete(set) }
     context.processPendingChanges()
 

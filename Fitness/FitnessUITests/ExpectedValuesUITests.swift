@@ -21,13 +21,13 @@ final class ExpectedValuesUITests: XCTestCase {
         exercise.tap()
 
         let add = app.buttons["Добавить подход"]
-        let weight = app.textFields["Вес, кг"]
-        let repetitions = app.textFields["Повторения"]
+        let weight = app.textFields["expectedWeight"]
+        let repetitions = app.textFields["expectedRepetitions"]
         let save = app.buttons["Сохранить"]
         let cancel = app.buttons["Отмена"]
-        let decimal = app.buttons["92.5 кг · — повт."]
-        let empty = app.buttons["— кг · — повт."]
-        let zero = app.buttons["0 кг · 0 повт."]
+        let decimal = app.buttons["План: 92.5 кг · — повт., Факт: не записан"]
+        let empty = app.buttons["План: — кг · — повт., Факт: не записан"]
+        let zero = app.buttons["План: 0 кг · 0 повт., Факт: не записан"]
 
         XCTAssertTrue(app.staticTexts["Подходы"].waitForExistence(timeout: 5))
         XCTAssertFalse(empty.exists)
@@ -62,21 +62,21 @@ final class ExpectedValuesUITests: XCTestCase {
         repetitions.tap()
         repetitions.typeText("12")
         save.tap()
-        let edited = app.buttons["92.5 кг · 12 повт."]
+        let edited = app.buttons["План: 92.5 кг · 12 повт., Факт: не записан"]
         XCTAssertTrue(edited.waitForExistence(timeout: 5))
 
         empty.tap()
         weight.tap()
         weight.typeText("95.25")
         save.tap()
-        let filledEmpty = app.buttons["95.25 кг · — повт."]
+        let filledEmpty = app.buttons["План: 95.25 кг · — повт., Факт: не записан"]
         XCTAssertTrue(filledEmpty.waitForExistence(timeout: 5))
 
         zero.tap()
         weight.coordinate(withNormalizedOffset: CGVector(dx: 0.995, dy: 0.5)).tap()
         weight.typeText(XCUIKeyboardKey.delete.rawValue)
         save.tap()
-        let zeroRepetitions = app.buttons["— кг · 0 повт."]
+        let zeroRepetitions = app.buttons["План: — кг · 0 повт., Факт: не записан"]
         XCTAssertTrue(zeroRepetitions.waitForExistence(timeout: 5))
 
         filledEmpty.tap()

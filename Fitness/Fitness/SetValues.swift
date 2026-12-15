@@ -1,12 +1,19 @@
 import Foundation
 
-struct ExpectedValues {
+struct SetValues {
     let weight: Decimal?
     let repetitions: Int?
+
+    var hasNumbers: Bool { weight != nil || repetitions != nil }
 
     static func weightForEditing(_ weight: Decimal?, locale: Locale = .current) -> String {
         let separator = locale.decimalSeparator == "," ? "," : "."
         return weight?.description.replacingOccurrences(of: ".", with: separator) ?? ""
+    }
+
+    init(weight: Decimal?, repetitions: Int?) {
+        self.weight = weight
+        self.repetitions = repetitions
     }
 
     init(weight: String, repetitions: String) throws {
@@ -19,7 +26,7 @@ struct ExpectedValues {
                       string: weight.replacingOccurrences(of: ",", with: "."),
                       locale: Locale(identifier: "en_US_POSIX")
                   ), !number.isNaN else {
-                throw ExpectedValuesError.invalidWeight
+                throw SetValuesError.invalidWeight
             }
             self.weight = number
         }
@@ -30,14 +37,14 @@ struct ExpectedValues {
         } else {
             guard repetitions.range(of: #"^[0-9]+$"#, options: .regularExpression) != nil,
                   let number = Int(repetitions) else {
-                throw ExpectedValuesError.invalidRepetitions
+                throw SetValuesError.invalidRepetitions
             }
             self.repetitions = number
         }
     }
 }
 
-enum ExpectedValuesError: Error {
+enum SetValuesError: Error {
     case invalidWeight
     case invalidRepetitions
 }
