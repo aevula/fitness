@@ -7,6 +7,8 @@ final class Exercise {
     var workout: Workout
     var catalogExercise: CatalogExercise
     var position: Int
+    @Relationship(deleteRule: .cascade, inverse: \ExerciseSet.exercise)
+    var sets: [ExerciseSet]?
 
     init(workout: Workout, catalogExercise: CatalogExercise, position: Int) {
         self.id = UUID()

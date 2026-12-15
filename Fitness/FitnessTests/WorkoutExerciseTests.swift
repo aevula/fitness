@@ -201,14 +201,16 @@ func addingWorkoutExercisesKeepsExistingWorkoutsAndCatalog() throws {
     defer { try? FileManager.default.removeItem(at: directory) }
 
     let url = directory.appendingPathComponent("fitness.store")
-    let previousSchema = Schema([Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self])
+    let previousSchema = Schema([PreExpectedValues.Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self])
     let previousConfiguration = ModelConfiguration(schema: previousSchema, url: url)
     let workoutID: UUID
     let catalogID: UUID
     do {
         let container = try ModelContainer(for: previousSchema, configurations: [previousConfiguration])
         let context = container.mainContext
-        workoutID = try WorkoutStore(context: context).create(on: .now).id
+        let workout = PreExpectedValues.Workout(title: "Новое занятие", date: WorkoutDay.from(.now))
+        context.insert(workout)
+        workoutID = workout.id
         let exercise = try CatalogExerciseStore(context: context).create(title: "Жим ногами")
         catalogID = exercise.id
         exercise.equipment = Equipment(title: "Тренажёр")

@@ -12,7 +12,7 @@ import SwiftData
 @main
 struct FitnessApp: App {
     static let modelTypes: [any PersistentModel.Type] = [
-        Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self, Exercise.self
+        Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self, Exercise.self, ExerciseSet.self
     ]
 
     private let modelContainer = Result {

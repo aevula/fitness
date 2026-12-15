@@ -8,6 +8,8 @@ final class Workout {
     var date: Date
     var startedAt: Date?
     var finishedAt: Date?
+    @Relationship(deleteRule: .cascade, inverse: \Exercise.workout)
+    var exercises: [Exercise]?
 
     init(id: UUID = UUID(), title: String, date: Date) {
         self.id = id
