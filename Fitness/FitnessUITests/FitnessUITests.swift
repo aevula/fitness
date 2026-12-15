@@ -7,8 +7,15 @@ final class FitnessUITests: XCTestCase {
     }
 
     @MainActor
-    func testCreateAndReopenAfterRelaunch() {
+    private func makeApp() -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "dev.aevula.Fitness")
+        app.launchEnvironment["FITNESS_UI_TEST_STORE"] = UUID().uuidString
+        return app
+    }
+
+    @MainActor
+    func testCreateAndReopenAfterRelaunch() {
+        let app = makeApp()
         app.launch()
         let previousCount = app.cells.count
         let previousIDs = Set(app.buttons.allElementsBoundByIndex.map(\.identifier).filter { $0.hasPrefix("workout-") })
@@ -36,7 +43,7 @@ final class FitnessUITests: XCTestCase {
 
     @MainActor
     func testCreateCatalogExerciseAndOpenAfterRelaunch() {
-        let app = XCUIApplication(bundleIdentifier: "dev.aevula.Fitness")
+        let app = makeApp()
         let title = "Тестовое упражнение \(UUID().uuidString)"
         app.launch()
 
@@ -67,7 +74,7 @@ final class FitnessUITests: XCTestCase {
 
     @MainActor
     func testAddCatalogExerciseToWorkoutAndOpenAfterRelaunch() {
-        let app = XCUIApplication(bundleIdentifier: "dev.aevula.Fitness")
+        let app = makeApp()
         let title = "000 \(UUID().uuidString)"
         app.launch()
         let previousIDs = Set(app.buttons.allElementsBoundByIndex.map(\.identifier).filter { $0.hasPrefix("workout-") })
@@ -121,5 +128,107 @@ final class FitnessUITests: XCTestCase {
         XCTAssertTrue(catalogDetail.waitForExistence(timeout: 5))
         app.buttons["Сведения из каталога"].tap()
         XCTAssertTrue(app.staticTexts["Техника выполнения"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testCreateExerciseFromEmptyPickerAndReuseAfterRelaunch() {
+        let app = makeApp()
+        let title = "Жим ногами"
+        app.launch()
+
+        let createWorkout = app.buttons["Создать занятие"]
+        XCTAssertTrue(createWorkout.waitForExistence(timeout: 5))
+        createWorkout.tap()
+        let addExercise = app.buttons["Добавить упражнение"]
+        XCTAssertTrue(addExercise.waitForExistence(timeout: 5))
+        addExercise.tap()
+
+        let picker = app.navigationBars["Выбор упражнения"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let emptyCatalog = app.staticTexts["В каталоге пока нет упражнений"]
+        XCTAssertTrue(emptyCatalog.exists)
+        let createExercise = picker.buttons["Создать упражнение"]
+        XCTAssertTrue(createExercise.waitForExistence(timeout: 5))
+        createExercise.tap()
+        let prompt = app.alerts["Новое упражнение"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        let confirm = prompt.buttons["Создать и добавить"]
+        XCTAssertFalse(confirm.isEnabled)
+        prompt.buttons["Отмена"].tap()
+        XCTAssertTrue(emptyCatalog.waitForExistence(timeout: 5))
+
+        createExercise.tap()
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        let titleField = prompt.textFields["Название упражнения"]
+        titleField.tap()
+        titleField.typeText(title)
+        confirm.tap()
+
+        let workout = app.navigationBars["Новое занятие"]
+        let exercise = app.buttons[title]
+        XCTAssertTrue(workout.waitForExistence(timeout: 5))
+        XCTAssertTrue(exercise.exists)
+
+        app.terminate()
+        app.launch()
+        let firstWorkout = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "workout-")).firstMatch
+        XCTAssertTrue(firstWorkout.waitForExistence(timeout: 5))
+        firstWorkout.tap()
+        XCTAssertTrue(exercise.waitForExistence(timeout: 5))
+        app.navigationBars["Новое занятие"].buttons.firstMatch.tap()
+
+        app.buttons["Каталог"].tap()
+        let catalog = app.navigationBars["Каталог"]
+        XCTAssertTrue(catalog.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts[title].exists)
+        catalog.buttons.firstMatch.tap()
+
+        createWorkout.tap()
+        XCTAssertTrue(addExercise.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Упражнений пока нет"].exists)
+        addExercise.tap()
+        XCTAssertTrue(createExercise.waitForExistence(timeout: 5))
+        exercise.tap()
+        XCTAssertTrue(workout.waitForExistence(timeout: 5))
+        XCTAssertTrue(exercise.exists)
+    }
+
+    @MainActor
+    func testFailedExerciseCreationShowsErrorAndKeepsTitleForRetry() {
+        let app = makeApp()
+        let title = "Жим ногами"
+        app.launch()
+        app.buttons["Создать занятие"].tap()
+        XCTAssertTrue(app.buttons["Добавить упражнение"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launchEnvironment["FITNESS_UI_TEST_READ_ONLY"] = "1"
+        app.launch()
+        let workout = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "workout-")).firstMatch
+        XCTAssertTrue(workout.waitForExistence(timeout: 5))
+        workout.tap()
+        app.buttons["Добавить упражнение"].tap()
+
+        let picker = app.navigationBars["Выбор упражнения"]
+        let createExercise = picker.buttons["Создать упражнение"]
+        XCTAssertTrue(createExercise.waitForExistence(timeout: 5))
+        createExercise.tap()
+        let prompt = app.alerts["Новое упражнение"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        let titleField = prompt.textFields["Название упражнения"]
+        titleField.tap()
+        titleField.typeText(title)
+        prompt.buttons["Создать и добавить"].tap()
+
+        let error = app.staticTexts["Не удалось добавить упражнение. Попробуйте ещё раз."]
+        XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertTrue(error.isHittable)
+        XCTAssertTrue(picker.exists)
+        XCTAssertTrue(app.staticTexts["В каталоге пока нет упражнений"].exists)
+
+        createExercise.tap()
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        XCTAssertEqual(titleField.value as? String, title)
+        XCTAssertTrue(prompt.buttons["Создать и добавить"].isEnabled)
     }
 }

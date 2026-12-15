@@ -56,7 +56,7 @@ struct CatalogExercisesView: View {
             TextField("Название упражнения", text: $newTitle)
             Button("Отмена", role: .cancel) {}
             Button("Создать") { createExercise() }
-                .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(CatalogExerciseStore.normalizedTitle(newTitle) == nil)
         } message: {
             Text("Для создания достаточно названия.")
         }

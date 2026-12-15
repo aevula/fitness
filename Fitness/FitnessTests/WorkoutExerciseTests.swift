@@ -4,6 +4,116 @@ import Testing
 @testable import Fitness
 
 @Test @MainActor
+func createdWorkoutExercisesKeepSeparateCatalogEntriesAfterReopening() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let url = directory.appendingPathComponent("fitness.store")
+    let schema = Schema(FitnessApp.modelTypes)
+    let configuration = ModelConfiguration(schema: schema, url: url)
+    let workoutID: UUID
+
+    do {
+        let container = try ModelContainer(for: schema, configurations: [configuration])
+        let context = container.mainContext
+        let store = WorkoutStore(context: context)
+        let workout = try store.create(on: .now)
+        workoutID = workout.id
+        let curl = try CatalogExerciseStore(context: context).create(title: "Сгибание ног")
+        try store.addExercise(curl, to: workout)
+
+        try store.createAndAddExercise(title: "\n  Жим ногами\t", to: workout)
+        try store.createAndAddExercise(title: "Жим ногами", to: workout)
+    }
+
+    let reopened = try ModelContainer(for: schema, configurations: [configuration])
+    let context = reopened.mainContext
+    let exercises = try context.fetch(FetchDescriptor<Exercise>(
+        predicate: Exercise.inWorkout(workoutID), sortBy: [SortDescriptor(\.position)]
+    ))
+    #expect(exercises.map(\.position) == [0, 1, 2])
+    #expect(exercises.map(\.title) == ["Сгибание ног", "Жим ногами", "Жим ногами"])
+
+    let catalog = try context.fetch(FetchDescriptor<CatalogExercise>())
+    #expect(catalog.count == 3)
+    let presses = catalog.filter { $0.title == "Жим ногами" }
+    #expect(presses.count == 2)
+    let pressIDs = Set(presses.map(\.id))
+    #expect(pressIDs.count == 2)
+    #expect(Set(exercises.dropFirst().map { $0.catalogExercise.id }) == pressIDs)
+    for press in presses {
+        #expect(press.equipment == nil)
+        #expect(press.muscleGroups.isEmpty)
+        #expect(press.technique == nil)
+    }
+}
+
+@Test @MainActor
+func creatingWorkoutExerciseRejectsWhitespaceWithoutInsertingEitherRecord() throws {
+    let schema = Schema(FitnessApp.modelTypes)
+    let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+    let container = try ModelContainer(for: schema, configurations: [configuration])
+    let context = container.mainContext
+    let store = WorkoutStore(context: context)
+    let workout = try store.create(on: .now)
+
+    #expect(throws: CatalogExerciseStoreError.emptyTitle) {
+        try store.createAndAddExercise(title: " \t\n ", to: workout)
+    }
+    #expect(context.insertedModelsArray.isEmpty)
+    #expect(try context.fetchCount(FetchDescriptor<CatalogExercise>()) == 0)
+    #expect(try context.fetchCount(FetchDescriptor<Exercise>()) == 0)
+}
+
+@Test @MainActor
+func failedCreateAndAddLeavesBothStoresIntactAndCanBeRetried() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let url = directory.appendingPathComponent("fitness.store")
+    let schema = Schema(FitnessApp.modelTypes)
+    let writable = ModelConfiguration(schema: schema, url: url)
+    do {
+        let container = try ModelContainer(for: schema, configurations: [writable])
+        let context = container.mainContext
+        let store = WorkoutStore(context: context)
+        let workout = try store.create(on: .now)
+        let curl = try CatalogExerciseStore(context: context).create(title: "Сгибание ног")
+        try store.addExercise(curl, to: workout)
+    }
+
+    let title = "Жим ногами"
+    do {
+        let readOnly = ModelConfiguration(schema: schema, url: url, allowsSave: false)
+        let container = try ModelContainer(for: schema, configurations: [readOnly])
+        let context = container.mainContext
+        let workout = try #require(context.fetch(FetchDescriptor<Workout>()).first)
+
+        #expect(throws: Error.self) {
+            try WorkoutStore(context: context).createAndAddExercise(title: title, to: workout)
+        }
+        context.processPendingChanges()
+        #expect(context.insertedModelsArray.isEmpty)
+        #expect(try context.fetch(FetchDescriptor<CatalogExercise>()).map(\.title) == ["Сгибание ног"])
+        #expect(try context.fetch(FetchDescriptor<Exercise>()).map(\.title) == ["Сгибание ног"])
+    }
+
+    let reopened = try ModelContainer(for: schema, configurations: [writable])
+    let context = reopened.mainContext
+    #expect(try context.fetch(FetchDescriptor<CatalogExercise>()).map(\.title) == ["Сгибание ног"])
+    #expect(try context.fetch(FetchDescriptor<Exercise>()).map(\.title) == ["Сгибание ног"])
+
+    let workout = try #require(context.fetch(FetchDescriptor<Workout>()).first)
+    try WorkoutStore(context: context).createAndAddExercise(title: title, to: workout)
+    let exercises = try context.fetch(FetchDescriptor<Exercise>(sortBy: [SortDescriptor(\.position)]))
+    #expect(exercises.map(\.title) == ["Сгибание ног", title])
+    #expect(exercises.map(\.position) == [0, 1])
+    #expect(try context.fetchCount(FetchDescriptor<CatalogExercise>()) == 2)
+}
+
+@Test @MainActor
 func workoutExercisesKeepTheirOrderAndSharedCatalogReferenceAfterReopening() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

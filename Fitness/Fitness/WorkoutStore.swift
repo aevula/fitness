@@ -19,13 +19,7 @@ struct WorkoutStore {
     }
 
     func addExercise(_ catalogExercise: CatalogExercise, to workout: Workout) throws {
-        var lastExercise = FetchDescriptor<Exercise>(
-            predicate: Exercise.inWorkout(workout.id),
-            sortBy: [SortDescriptor(\.position, order: .reverse)]
-        )
-        lastExercise.fetchLimit = 1
-        let lastPosition = try context.fetch(lastExercise).first?.position ?? -1
-        let exercise = Exercise(workout: workout, catalogExercise: catalogExercise, position: lastPosition + 1)
+        let exercise = try makeExercise(catalogExercise, in: workout)
         context.insert(exercise)
 
         do {
@@ -34,5 +28,30 @@ struct WorkoutStore {
             context.delete(exercise)
             throw error
         }
+    }
+
+    func createAndAddExercise(title: String, to workout: Workout) throws {
+        let catalogExercise = try CatalogExerciseStore.makeExercise(title: title)
+        let exercise = try makeExercise(catalogExercise, in: workout)
+        context.insert(catalogExercise)
+        context.insert(exercise)
+
+        do {
+            try context.save()
+        } catch {
+            context.delete(exercise)
+            context.delete(catalogExercise)
+            throw error
+        }
+    }
+
+    private func makeExercise(_ catalogExercise: CatalogExercise, in workout: Workout) throws -> Exercise {
+        var lastExercise = FetchDescriptor<Exercise>(
+            predicate: Exercise.inWorkout(workout.id),
+            sortBy: [SortDescriptor(\.position, order: .reverse)]
+        )
+        lastExercise.fetchLimit = 1
+        let lastPosition = try context.fetch(lastExercise).first?.position ?? -1
+        return Exercise(workout: workout, catalogExercise: catalogExercise, position: lastPosition + 1)
     }
 }
