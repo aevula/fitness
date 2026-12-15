@@ -71,6 +71,6 @@ struct WorkoutsListView: View {
 
 #Preview {
     WorkoutsListView()
-        .modelContainer(for: [Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self], inMemory: true)
+        .modelContainer(for: FitnessApp.modelTypes, inMemory: true)
         .preferredColorScheme(.dark)
 }

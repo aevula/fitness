@@ -1,20 +1,47 @@
 import SwiftUI
+import SwiftData
 
 struct WorkoutDetailView: View {
     let workout: Workout
+    @Query private var exercises: [Exercise]
+
+    init(workout: Workout) {
+        self.workout = workout
+        _exercises = Query(filter: Exercise.inWorkout(workout.id), sort: \Exercise.position)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        List {
             Text(WorkoutDay.label(workout.date))
                 .foregroundStyle(FitnessColors.textSecondary)
+                .listRowBackground(FitnessColors.surface)
 
-            Text("Упражнений пока нет")
-                .foregroundStyle(FitnessColors.textSecondary)
+            if exercises.isEmpty {
+                Text("Упражнений пока нет")
+                    .foregroundStyle(FitnessColors.textSecondary)
+                    .listRowBackground(FitnessColors.surface)
+            }
 
-            Spacer()
+            ForEach(exercises) { exercise in
+                NavigationLink {
+                    WorkoutExerciseDetailView(exercise: exercise)
+                } label: {
+                    Text(exercise.title)
+                        .foregroundStyle(FitnessColors.textPrimary)
+                }
+                .listRowBackground(FitnessColors.surface)
+            }
+
+            NavigationLink {
+                WorkoutExercisePickerView(workout: workout)
+            } label: {
+                Text("Добавить упражнение")
+                    .foregroundStyle(FitnessColors.actionPrimary)
+            }
+            .listRowBackground(FitnessColors.surface)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .background(FitnessColors.background.ignoresSafeArea())
         .navigationTitle(workout.title)
     }

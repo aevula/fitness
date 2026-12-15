@@ -10,8 +10,12 @@ import SwiftData
 
 @main
 struct FitnessApp: App {
+    static let modelTypes: [any PersistentModel.Type] = [
+        Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self, Exercise.self
+    ]
+
     private let modelContainer = Result {
-        try ModelContainer(for: Workout.self, CatalogExercise.self, Equipment.self, MuscleGroup.self)
+        try ModelContainer(for: Schema(Self.modelTypes))
     }
 
     var body: some Scene {
