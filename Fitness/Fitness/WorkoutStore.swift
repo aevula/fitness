@@ -18,6 +18,30 @@ struct WorkoutStore {
         }
     }
 
+    func start(_ workout: Workout, at time: Date = .now) throws {
+        guard workout.startedAt == nil, workout.finishedAt == nil else { return }
+        workout.startedAt = time
+
+        do {
+            try context.save()
+        } catch {
+            workout.startedAt = nil
+            throw error
+        }
+    }
+
+    func finish(_ workout: Workout, at time: Date = .now) throws {
+        guard workout.startedAt != nil, workout.finishedAt == nil else { return }
+        workout.finishedAt = time
+
+        do {
+            try context.save()
+        } catch {
+            workout.finishedAt = nil
+            throw error
+        }
+    }
+
     func addExercise(_ catalogExercise: CatalogExercise, to workout: Workout) throws {
         let exercise = try makeExercise(catalogExercise, in: workout)
         context.insert(exercise)
